@@ -23,9 +23,10 @@ Puis ouvrir http://localhost:5520
 
 ## Musique de fond
 
-La musique est `assets/audio/melodie-hommage.mp3` : Erik Satie, *Gymnopédie n°1*, au piano par
-Robin Alciatore (Musopen), enregistrement du **domaine public**
-([source Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Erik_Satie_-_gymnopedies_-_la_1_ere._lent_et_douloureux.ogg)).
+La musique est `assets/audio/melodie-hommage.mp3` : *Amazing Grace* (traditionnel, arrangement Cleveland Chandler),
+par les Strolling Strings de l'United States Air Force Band, enregistrement du **domaine public**
+([source Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Amazing_Grace_(2004)_-_Strolling_Strings_-_United_States_Air_Force_Band.mp3)),
+réencodé en 128 kb/s, silence final coupé pour une boucle sans blanc.
 
 Elle démarre en fondu à l'ouverture de l'enveloppe et tourne en boucle. Le bouton note de musique, en haut à droite,
 la coupe ou la relance. Pour la changer, remplacer le fichier ou écrire un autre chemin dans `data-src`
