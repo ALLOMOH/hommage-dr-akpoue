@@ -12,19 +12,17 @@
   const intro = $("#intro");
   const envelope = $("#envelope");
   const book = $("#book");
-  const stage = $("#stage");
-  const pages = $$(".page", stage);
-  const dotsBox = $("#dots");
-  const label = $("#pageLabel");
-  const prevBtn = $("#prevBtn");
-  const nextBtn = $("#nextBtn");
+  const sections = $$(".page");
   const doves = $("#doves");
   const music = $("#music");
   const musicBtn = $("#musicBtn");
+  const currentLabel = $("#current");
+  const progress = $("#progress");
+
+  if ("scrollRestoration" in history) history.scrollRestoration = "manual";
 
   /* ---------- Lauriers dorés (générés) ---------- */
   function laurelSVG(side) {
-    // tige courbe : du bas (près du médaillon) vers le haut
     const P0 = [92, 196], P1 = [-4, 150], P2 = [44, 6];
     const at = (t) => [
       (1 - t) ** 2 * P0[0] + 2 * (1 - t) * t * P1[0] + t * t * P2[0],
@@ -50,9 +48,7 @@
     const stem = `<path d="M${P0} Q${P1} ${P2}" fill="none" stroke="url(#goldGrad)" stroke-width="2.4" stroke-linecap="round"/>`;
     return `<svg class="laurel laurel--${side}" viewBox="-20 -10 130 215" aria-hidden="true">${stem}${leaves}</svg>`;
   }
-  $$("[data-laurel]").forEach((m) => {
-    m.insertAdjacentHTML("afterbegin", laurelSVG("l") + laurelSVG("r"));
-  });
+  $$("[data-laurel]").forEach((m) => m.insertAdjacentHTML("afterbegin", laurelSVG("l") + laurelSVG("r")));
 
   /* ---------- Colombes ---------- */
   const DOVE = `
@@ -69,20 +65,22 @@
 
   function spawnDove({ x0, y0, x1, y1, w, dur, delay = 0, op = 0.95 }) {
     const el = document.createElement("div");
-    el.className = "dove" + (x1 < x0 ? " is-left" : "");
+    const left = x1 < x0;
+    el.className = "dove" + (left ? " is-left" : "");
     el.innerHTML = DOVE;
     const tilt = Math.max(-25, Math.min(25, ((y1 - y0) / Math.abs(x1 - x0 || 1)) * 30));
-    el.style.cssText = `--x0:${x0}px;--y0:${y0}px;--x1:${x1}px;--y1:${y1}px;--w:${w}px;--dur:${dur}s;--delay:${delay}s;--op:${op};--r0:${x1 < x0 ? -tilt : tilt}deg;--r1:${x1 < x0 ? -tilt : tilt}deg;--flap:${rand(0.42, 0.62).toFixed(2)}s`;
+    const r = left ? -tilt : tilt;
+    el.style.cssText = `--x0:${x0}px;--y0:${y0}px;--x1:${x1}px;--y1:${y1}px;--w:${w}px;--dur:${dur}s;--delay:${delay}s;--op:${op};--r0:${r}deg;--r1:${r}deg;--flap:${rand(0.42, 0.62).toFixed(2)}s`;
     el.addEventListener("animationend", (e) => { if (e.animationName === "fly") el.remove(); });
     doves.appendChild(el);
   }
 
   function ambientDove() {
-    if (document.hidden || doves.childElementCount > 6) return;
+    if (document.hidden || doves.childElementCount > 5) return;
     const W = innerWidth, H = innerHeight;
     const toLeft = Math.random() < 0.4;
-    const w = rand(38, W < 600 ? 62 : 84);
-    const y0 = rand(0.04, 0.6) * H;
+    const w = rand(38, W < 600 ? 60 : 80);
+    const y0 = rand(0.06, 0.6) * H;
     spawnDove({
       x0: toLeft ? W + 40 : -w - 40,
       x1: toLeft ? -w - 60 : W + 60,
@@ -90,13 +88,13 @@
       y1: y0 + rand(-0.25, 0.12) * H,
       w,
       dur: rand(14, 22) * (W < 600 ? 0.7 : 1),
-      op: rand(0.55, 0.95),
+      op: document.body.classList.contains("is-reading") ? rand(0.25, 0.45) : rand(0.55, 0.95),
     });
   }
 
   function burstDoves(originEl) {
     const r = originEl.getBoundingClientRect();
-    const cx = r.left + r.width / 2, cy = r.top + r.height * 0.4;
+    const cx = r.left + r.width / 2, cy = r.top + r.height * 0.45;
     const count = innerWidth < 600 ? 6 : 9;
     for (let i = 0; i < count; i++) {
       const w = rand(44, innerWidth < 600 ? 70 : 96);
@@ -107,7 +105,7 @@
         y1: -rand(0.25, 0.45) * innerHeight,
         w,
         dur: rand(3.6, 5.6),
-        delay: 0.35 + i * 0.12,
+        delay: 0.45 + i * 0.12,
       });
     }
   }
@@ -115,20 +113,26 @@
   if (!reduceMotion) {
     setTimeout(ambientDove, 900);
     setTimeout(ambientDove, 3500);
-    setInterval(ambientDove, 6500);
+    setInterval(ambientDove, 7000);
   }
 
-  /* ---------- Particules dorées ---------- */
+  /* ---------- Particules dorées (+ éclats à l'ouverture) ---------- */
   const canvas = $("#particles");
   const ctx = canvas.getContext("2d");
   let parts = [];
+  let sparks = [];
+  let lastW = 0;
   function sizeCanvas() {
+    // ne pas tout régénérer quand seule la hauteur change (barre d'adresse mobile)
     const dpr = Math.min(devicePixelRatio || 1, 2);
     canvas.width = innerWidth * dpr;
     canvas.height = innerHeight * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const n = Math.round(Math.min(70, (innerWidth * innerHeight) / 22000));
-    parts = Array.from({ length: n }, () => newPart(true));
+    if (innerWidth !== lastW) {
+      lastW = innerWidth;
+      const n = Math.round(Math.min(70, (innerWidth * innerHeight) / 22000));
+      parts = Array.from({ length: n }, () => newPart(true));
+    }
   }
   function newPart(anywhere) {
     return {
@@ -141,19 +145,35 @@
       p: rand(0, Math.PI * 2),
     };
   }
+  function sparkBurst(x, y) {
+    for (let i = 0; i < 46; i++) {
+      const ang = rand(0, Math.PI * 2), sp = rand(1.2, 4.6);
+      sparks.push({ x, y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp - 1, r: rand(0.8, 2.4), life: 1 });
+    }
+  }
   function tick() {
     ctx.clearRect(0, 0, innerWidth, innerHeight);
+    ctx.shadowColor = "rgba(232, 190, 90, .8)";
+    ctx.shadowBlur = 6;
     for (const q of parts) {
       q.y -= q.vy;
       q.x += q.vx + Math.sin(q.p) * 0.15;
       q.p += 0.015;
       if (q.y < -10) Object.assign(q, newPart(false));
-      const alpha = q.a * (0.6 + 0.4 * Math.sin(q.p * 2));
       ctx.beginPath();
       ctx.arc(q.x, q.y, q.r, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(232, 190, 90, ${alpha})`;
-      ctx.shadowColor = "rgba(232, 190, 90, .8)";
-      ctx.shadowBlur = 6;
+      ctx.fillStyle = `rgba(232, 190, 90, ${q.a * (0.6 + 0.4 * Math.sin(q.p * 2))})`;
+      ctx.fill();
+    }
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const s = sparks[i];
+      s.x += s.vx; s.y += s.vy;
+      s.vx *= 0.97; s.vy = s.vy * 0.97 + 0.04;
+      s.life -= 0.016;
+      if (s.life <= 0) { sparks.splice(i, 1); continue; }
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r * s.life + 0.3, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(255, 220, 130, ${s.life})`;
       ctx.fill();
     }
     requestAnimationFrame(tick);
@@ -164,70 +184,72 @@
     requestAnimationFrame(tick);
   }
 
-  /* ---------- Livret ---------- */
-  let current = 0;
+  /* ---------- Apparition au défilement ---------- */
+  const revealIO = new IntersectionObserver((entries) => {
+    let k = 0;
+    entries.forEach((e) => {
+      if (!e.isIntersecting) return;
+      e.target.style.setProperty("--d", `${Math.min(k++, 6) * 80}ms`);
+      e.target.classList.add("is-in");
+      revealIO.unobserve(e.target);
+    });
+  }, { rootMargin: "0px 0px -8% 0px", threshold: 0.12 });
 
-  pages.forEach((p, pi) => {
-    $$(".r", p).forEach((el, i) => el.style.setProperty("--i", i));
-    const d = document.createElement("button");
-    d.type = "button";
-    d.className = "dot";
-    d.setAttribute("role", "tab");
-    d.setAttribute("aria-label", `Page ${pi + 1} : ${p.dataset.title}`);
-    d.addEventListener("click", () => go(pi));
-    dotsBox.appendChild(d);
+  /* ---------- Sommaire + page en cours ---------- */
+  const tocList = $("#toc");
+  sections.forEach((s) => {
+    const li = document.createElement("li");
+    li.innerHTML = `<a href="#${s.id}">${s.dataset.title}</a>`;
+    tocList.appendChild(li);
   });
-  const dots = $$(".dot", dotsBox);
+  const tocLinks = $$("a", tocList);
 
-  function go(n) {
-    n = Math.max(0, Math.min(pages.length - 1, n));
-    current = n;
-    pages.forEach((p, i) => {
-      p.classList.toggle("is-active", i === n);
-      p.classList.toggle("is-before", i < n);
-      p.setAttribute("aria-hidden", i === n ? "false" : "true");
-      p.inert = i !== n;
-    });
-    const sc = $(".page__scroll", pages[n]);
-    if (sc) sc.scrollTop = 0;
-    dots.forEach((d, i) => {
-      d.classList.toggle("is-active", i === n);
-      d.setAttribute("aria-selected", i === n);
-    });
-    label.textContent = `${n + 1} / ${pages.length} · ${pages[n].dataset.title}`;
-    prevBtn.disabled = n === 0;
-    nextBtn.disabled = n === pages.length - 1;
-    history.replaceState(null, "", `#page-${n + 1}`);
+  let activeId = "";
+  function setActive(id) {
+    if (id === activeId) return;
+    activeId = id;
+    const s = document.getElementById(id);
+    currentLabel.textContent = s.dataset.title;
+    currentLabel.classList.remove("is-changing");
+    void currentLabel.offsetWidth;
+    currentLabel.classList.add("is-changing");
+    tocLinks.forEach((a) => a.classList.toggle("is-active", a.getAttribute("href") === "#" + id));
   }
 
-  prevBtn.addEventListener("click", () => go(current - 1));
-  nextBtn.addEventListener("click", () => go(current + 1));
+  // la section qui croise le milieu de l'écran est la page en cours
+  const spyIO = new IntersectionObserver((entries) => {
+    entries.forEach((e) => { if (e.isIntersecting) setActive(e.target.id); });
+  }, { rootMargin: "-45% 0px -50% 0px" });
 
-  addEventListener("keydown", (e) => {
-    if (book.hidden || !lightbox.hidden) return;
-    if (e.key === "ArrowRight") go(current + 1);
-    if (e.key === "ArrowLeft") go(current - 1);
-  });
+  let ticking = false;
+  function onScroll() {
+    if (ticking) return;
+    ticking = true;
+    requestAnimationFrame(() => {
+      const max = document.documentElement.scrollHeight - innerHeight;
+      progress.style.transform = `scaleX(${max > 0 ? Math.min(1, scrollY / max) : 0})`;
+      ticking = false;
+    });
+  }
 
-  // Glisser du doigt
-  let sx = 0, sy = 0, st = 0;
-  stage.addEventListener("touchstart", (e) => {
-    const t = e.changedTouches[0];
-    sx = t.clientX; sy = t.clientY; st = Date.now();
-  }, { passive: true });
-  stage.addEventListener("touchend", (e) => {
-    const t = e.changedTouches[0];
-    const dx = t.clientX - sx, dy = t.clientY - sy;
-    if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.4 && Date.now() - st < 800) {
-      go(current + (dx < 0 ? 1 : -1));
-    }
-  }, { passive: true });
+  $("#toTop").addEventListener("click", () => scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" }));
 
-  function showBook(instant) {
+  function showBook(targetId) {
     book.hidden = false;
+    document.body.classList.remove("is-locked");
+    document.body.classList.add("is-reading");
+    $$(".r").forEach((el) => revealIO.observe(el));
+    sections.forEach((s) => spyIO.observe(s));
+    addEventListener("scroll", onScroll, { passive: true });
+    setActive(sections[0].id);
+    if (targetId) {
+      const t = document.getElementById(targetId);
+      if (t) t.scrollIntoView({ behavior: "auto", block: "start" });
+    } else {
+      scrollTo(0, 0);
+    }
+    onScroll();
     requestAnimationFrame(() => requestAnimationFrame(() => book.classList.add("is-visible")));
-    go(current);
-    if (instant) intro.hidden = true;
   }
 
   /* ---------- Ouverture de l'enveloppe ---------- */
@@ -237,21 +259,25 @@
     opened = true;
     envelope.classList.add("is-open");
     intro.classList.add("is-opening");
-    if (!reduceMotion) burstDoves(envelope);
+    if (!reduceMotion) {
+      const seal = $(".envelope__seal").getBoundingClientRect();
+      sparkBurst(seal.left + seal.width / 2, seal.top + seal.height / 2);
+      burstDoves(envelope);
+    }
     playMusic();
     setTimeout(() => {
       intro.classList.add("is-leaving");
-      showBook(false);
+      showBook(null);
       setTimeout(() => (intro.hidden = true), 1100);
-    }, reduceMotion ? 300 : 2100);
+    }, reduceMotion ? 300 : 2200);
   });
 
-  // Lien direct vers une page (#page-4 = programme)
+  // Lien direct vers une page (#page-4 = programme) : on saute l'enveloppe
   const m = location.hash.match(/^#page-(\d+)$/);
-  if (m) {
-    current = Math.max(0, Math.min(pages.length - 1, +m[1] - 1));
+  if (m && document.getElementById(`page-${m[1]}`)) {
     opened = true;
-    showBook(true);
+    intro.hidden = true;
+    showBook(`page-${m[1]}`);
   }
 
   /* ---------- Musique (facultative) ---------- */
@@ -262,7 +288,6 @@
     musicBtn.hidden = false;
     music.addEventListener("error", () => { musicReady = false; musicBtn.hidden = true; });
   }
-
   function playMusic() {
     if (!musicReady) return;
     music.volume = 0.45;
