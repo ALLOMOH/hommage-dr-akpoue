@@ -21,13 +21,15 @@ Puis ouvrir http://localhost:5520
 - Animations : `js/main.js`
 - Photos : `assets/img/` · Annonces d'origine : `assets/originaux/`
 
-## Ajouter une musique
+## Musique de fond
 
-1. Déposer le fichier, par exemple `assets/audio/musique.mp3`
-2. Dans `index.html`, écrire son chemin dans `data-src` :
-   `<audio id="music" data-src="assets/audio/musique.mp3" ...>`
+La musique est `assets/audio/melodie-hommage.mp3` : Erik Satie, *Gymnopédie n°1*, au piano par
+Robin Alciatore (Musopen), enregistrement du **domaine public**
+([source Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Erik_Satie_-_gymnopedies_-_la_1_ere._lent_et_douloureux.ogg)).
 
-Un bouton musique apparaît alors en haut à droite ; la musique démarre à l'ouverture de l'enveloppe.
+Elle démarre en fondu à l'ouverture de l'enveloppe et tourne en boucle. Le bouton note de musique, en haut à droite,
+la coupe ou la relance. Pour la changer, remplacer le fichier ou écrire un autre chemin dans `data-src`
+(`<audio id="music" data-src="...">` dans `index.html`). Laisser `data-src` vide la retire.
 
 ## Liens directs
 

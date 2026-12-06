@@ -1004,6 +1004,15 @@ body.is-reading #doves { z-index: 1; }
   text-transform: uppercase;
   color: rgba(191, 182, 164, .6);
 }
+.footer p.footer__credit {
+  max-width: 34rem;
+  font-family: var(--f-serif, inherit);
+  font-size: .8rem;
+  letter-spacing: .02em;
+  text-transform: none;
+  line-height: 1.5;
+  color: rgba(191, 182, 164, .45);
+}
 .footer__top {
   display: inline-flex;
   align-items: center;

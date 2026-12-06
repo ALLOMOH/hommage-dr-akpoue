@@ -280,23 +280,56 @@
     showBook(`page-${m[1]}`);
   }
 
-  /* ---------- Musique (facultative) ---------- */
+  /* ---------- Musique de fond ---------- */
+  const MUSIC_VOL = 0.4;
   let musicReady = false;
+  let fadeRaf = 0;
   if (music.dataset.src) {
     music.src = music.dataset.src;
     musicReady = true;
     musicBtn.hidden = false;
     music.addEventListener("error", () => { musicReady = false; musicBtn.hidden = true; });
   }
+  // Fondu doux du volume (ignoré sur iPhone, où le volume est fixé par l'appareil)
+  function fadeTo(target, ms, done) {
+    cancelAnimationFrame(fadeRaf);
+    const from = music.volume, t0 = performance.now();
+    const step = (t) => {
+      const k = Math.min(1, (t - t0) / ms);
+      music.volume = from + (target - from) * k;
+      if (k < 1) fadeRaf = requestAnimationFrame(step);
+      else if (done) done();
+    };
+    fadeRaf = requestAnimationFrame(step);
+  }
+  function setMusicState(on) {
+    musicBtn.classList.toggle("is-on", on);
+    musicBtn.setAttribute("aria-pressed", on ? "true" : "false");
+    musicBtn.setAttribute("aria-label", on ? "Couper la musique" : "Écouter la musique");
+    musicBtn.title = on ? "Couper la musique" : "Écouter la musique";
+  }
+  setMusicState(false);
   function playMusic() {
-    if (!musicReady) return;
-    music.volume = 0.45;
-    music.play().then(() => musicBtn.classList.add("is-on")).catch(() => {});
+    if (!musicReady || !music.paused) return;
+    music.volume = 0;
+    music.play().then(() => { setMusicState(true); fadeTo(MUSIC_VOL, 2500); }).catch(() => {});
+  }
+  function stopMusic() {
+    setMusicState(false);
+    fadeTo(0, 600, () => music.pause());
   }
   musicBtn.addEventListener("click", () => {
-    if (music.paused) playMusic();
-    else { music.pause(); musicBtn.classList.remove("is-on"); }
+    musicBtn.dataset.touched = "1";
+    if (musicBtn.classList.contains("is-on")) stopMusic(); else playMusic();
   });
+  // Arrivée par un lien direct (sans enveloppe) : la musique démarre au premier geste du visiteur
+  if (intro.hidden && musicReady) {
+    const firstGesture = (e) => {
+      if (e.target.closest && e.target.closest("#musicBtn")) return;
+      if (!musicBtn.dataset.touched) playMusic();
+    };
+    ["pointerdown", "keydown"].forEach((ev) => document.addEventListener(ev, firstGesture, { once: true, capture: true }));
+  }
 
   /* ---------- Partage ---------- */
   const toast = $("#toast");
