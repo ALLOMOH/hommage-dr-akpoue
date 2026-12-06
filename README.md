@@ -1,8 +1,8 @@
 # In Memoriam · Dr AKPOUE BROU Jean-Marie
 
 Site d'hommage (03 octobre 1957 – 27 novembre 2026) : enveloppe animée avec colombes,
-puis un livret à faire défiler verticalement, en 6 parties (couverture, faire-part, hommage, programme des obsèques,
-souvenirs, remerciements).
+puis un livret à faire défiler verticalement, en 5 parties (couverture, faire-part, hommage, programme des obsèques,
+souvenirs).
 
 Site statique : HTML, CSS et JavaScript, sans dépendance ni étape de construction.
 
